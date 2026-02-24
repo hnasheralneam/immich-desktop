@@ -21,4 +21,8 @@ ApplicationWindow {
         layer.smooth: true
         layer.mipmap: true
     }
+
+    PinchHandler {
+        target: displayImage
+    }
 }

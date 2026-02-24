@@ -8,13 +8,20 @@
 #include <QDir>
 #include <QFile>
 #include <QUrl>
+#include <QSettings>
 
 QString savedAlbumId = "935c2720-f319-430f-9615-97450ecc9efc";
+QSettings settings;
 
-void ImmichDownloader::fetchAlbum(const QString& server, const QString& key, const QString& album) {
-    m_serverUrl = server;
-    if (m_serverUrl.endsWith('/')) m_serverUrl.chop(1); // Clean up URL
-    m_apiKey = key;
+void ImmichDownloader::setServerInfo(const QString& server, const QString& key) {
+    settings.setValue("server/url", server);
+    settings.setValue("server/key", key);
+}
+
+void ImmichDownloader::fetchAlbum(const QString& album) {
+    m_serverUrl = settings.value("server/url").toString();
+    if (m_serverUrl.endsWith('/')) m_serverUrl.chop(1);
+    m_apiKey = settings.value("server/key").toString();
 
     m_downloadedImages.clear();
     emit imagesUpdated();
@@ -35,7 +42,7 @@ void ImmichDownloader::fetchAlbum(const QString& server, const QString& key, con
         QJsonArray albums = QJsonDocument::fromJson(reply->readAll()).array();
         QString targetId;
 
-        // Find the album ID that matches the user's input
+        // Find the album ID that matches input
         for (const QJsonValue& val : albums) {
             QJsonObject obj = val.toObject();
             if (obj["albumName"].toString() == album) {
@@ -73,7 +80,7 @@ void ImmichDownloader::fetchAssetsForAlbum(const QString& albumId) {
             return;
         }
 
-        // 3. Parse the response as an Object, then extract the "assets" Array
+        // Parse the response as an Object, then extract the "assets" Array
         QJsonObject albumInfo = QJsonDocument::fromJson(reply->readAll()).object();
         QJsonArray assets = albumInfo["assets"].toArray();
 
@@ -91,6 +98,7 @@ void ImmichDownloader::fetchAssetsForAlbum(const QString& albumId) {
 }
 
 void ImmichDownloader::downloadAsset(const QString& assetId) {
+    // make a seperate call to /api/assets/assetId for metadata and media type
     QNetworkRequest req(QUrl(m_serverUrl + "/api/assets/" + assetId + "/original"));
     req.setRawHeader("x-api-key", m_apiKey.toUtf8());
 
@@ -98,7 +106,6 @@ void ImmichDownloader::downloadAsset(const QString& assetId) {
     connect(reply, &QNetworkReply::finished, this, [this, reply, assetId]() {
         reply->deleteLater();
         if (reply->error() == QNetworkReply::NoError) {
-            // Save to standard OS Pictures folder
             QString saveDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/albums/" + savedAlbumId;
             QDir().mkpath(saveDir);
 
@@ -109,9 +116,8 @@ void ImmichDownloader::downloadAsset(const QString& assetId) {
                 file.write(reply->readAll());
                 file.close();
 
-                // Format the path so QML can read it easily (file:///C:/...)
                 m_downloadedImages.append(QUrl::fromLocalFile(filePath).toString());
-                emit imagesUpdated(); // Tell the UI to refresh
+                emit imagesUpdated(); // Tell UI to refresh
             }
         }
     });
@@ -129,12 +135,13 @@ void ImmichDownloader::loadAssets() {
 
     // If the folder doesn't exist yet, there's nothing to load
     if (!dir.exists()) {
-        emit statusMessage("Ready. No existing images found.");
+        emit statusMessage("No existing images found.");
         return;
     }
 
     // Filter the directory to only look for image files
     QStringList filters;
+    // Need to add video support
     filters << "*.jpg" << "*.jpeg" << "*.png" << "*.webp" << "*.heic";
     dir.setNameFilters(filters);
 
@@ -152,5 +159,5 @@ void ImmichDownloader::loadAssets() {
     }
 
     emit imagesUpdated(); // Refresh the UI
-    emit statusMessage(QString("Loaded %1 existing images from disk.").arg(files.size()));
+    emit statusMessage(QString("Loaded %1 existing images.").arg(files.size()));
 }

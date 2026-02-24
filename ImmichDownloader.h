@@ -16,7 +16,8 @@ public:
     explicit ImmichDownloader(QObject* parent = nullptr) : QObject(parent) {}
 
     // Called when you press the button in QML
-    Q_INVOKABLE void fetchAlbum(const QString& serverUrl, const QString& apiKey, const QString& albumName);
+    Q_INVOKABLE void setServerInfo(const QString& serverUrl, const QString& apiKey);
+    Q_INVOKABLE void fetchAlbum(const QString& albumName);
 
     QStringList downloadedImages() const { return m_downloadedImages; }
 

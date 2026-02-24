@@ -2,8 +2,10 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import immichclient
+import QtCore
 
 Window {
+    id: window
     width: 700
     height: 480
     visible: true
@@ -15,6 +17,12 @@ Window {
         onStatusMessage: function (msg) {
             statusLabel.text = msg
         }
+    }
+
+    Settings {
+        id: settings
+        property alias width: window.width
+        property alias height: window.height
     }
 
     RowLayout {
@@ -44,6 +52,27 @@ Window {
                 echoMode: TextInput.Password
             }
 
+            Button {
+                text: "Save Server Info"
+                Layout.fillWidth: true
+                onClicked: {
+                    // Trigger the C++ network cascade
+                    downloader.setServerInfo(serverInput.text, apiKeyInput.text)
+                }
+            }
+
+            MenuSeparator {
+                padding: 0
+                topPadding: 12
+                bottomPadding: 12
+                contentItem: Rectangle {
+                    implicitWidth: 200
+                    implicitHeight: 1
+                    color: "#1E000000"
+                }
+            }
+
+
             TextField {
                 id: albumInput
                 Layout.fillWidth: true
@@ -55,7 +84,7 @@ Window {
                 Layout.fillWidth: true
                 onClicked: {
                     // Trigger the C++ network cascade
-                    downloader.fetchAlbum(serverInput.text, apiKeyInput.text, albumInput.text)
+                    downloader.fetchAlbum(albumInput.text)
                 }
             }
 
@@ -125,7 +154,10 @@ Window {
                     }
                     Component {
                         id: child_window_comp
-                        Photo { }
+                        // is there a way to load a different Video component?
+                        Loader {
+                            source: modelData.contains(".mp4") ? "Photo.qml" : "Video.qml"
+                        }
                     }
                 }
 
